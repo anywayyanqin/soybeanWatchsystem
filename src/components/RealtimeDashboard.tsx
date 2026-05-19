@@ -27,11 +27,17 @@ import {
   Tooltip,
   ResponsiveContainer,
   Legend,
-  Cell
+  Cell,
+  Brush
 } from 'recharts';
 
 export default function RealtimeDashboard() {
   const { params, selectedMonth, setSelectedMonth, selectedOrigin, setSelectedOrigin } = useStore();
+  const [hiddenSeries, setHiddenSeries] = useState<Record<string, boolean>>({});
+
+  const handleLegendClick = (dataKey: string) => {
+    setHiddenSeries(prev => ({ ...prev, [dataKey]: !prev[dataKey] }));
+  };
   
   // Initialize market prices lazily
   const [marketPrices, setMarketPrices] = useState<Record<string, any>>(() => {
@@ -41,7 +47,7 @@ export default function RealtimeDashboard() {
         cbot: 1180 + Math.random() * 40,
         meal: 3300 + Math.random() * 100,
         oil: 7800 + Math.random() * 200,
-        premium: origin === '巴西' ? 145 : origin === '阿根廷' ? 160 : origin === '美湾' ? 210 : 190,
+        premium: params.premium[origin],
         fx: params.fxRate,
       };
     });
@@ -127,37 +133,41 @@ export default function RealtimeDashboard() {
     const data = [];
     const chartData = [];
     const now = new Date();
-    // Generate last 30 minutes of data
-    for (let i = 0; i < 30; i++) {
-      const time = new Date(now.getTime() - (29 - i) * 60 * 1000); // 1-minute intervals
+    // Generate last 3 days of data for chart (4320 minutes), but only last 30 for table
+    const totalMinutes = 3 * 24 * 60;
+    for (let i = 0; i < totalMinutes; i++) {
+      const time = new Date(now.getTime() - (totalMinutes - 1 - i) * 60 * 1000); // 1-minute intervals
       const timeStr = time.toTimeString().split(':').slice(0, 2).join(':');
+      const chartTimeStr = `${(time.getMonth() + 1).toString().padStart(2, '0')}-${time.getDate().toString().padStart(2, '0')} ${timeStr}`;
       
-      // Table data (current origin)
-      const cbot = 1180 + Math.sin(i * 0.2) * 5 + (Math.random() - 0.5) * 10;
-      const meal = 3350 + Math.cos(i * 0.2) * 20 + (Math.random() - 0.5) * 30;
-      const oil = 7650 + Math.sin(i * 0.1) * 50 + (Math.random() - 0.5) * 100;
-      const premium = selectedOrigin === '巴西' ? 145 : selectedOrigin === '阿根廷' ? 160 : selectedOrigin === '美湾' ? 210 : 190;
-      const fx = params.fxRate;
-      
-      const calcs = calculateCrushMargin(cbot, meal, oil, premium, fx, params);
-      data.unshift({
-        id: Date.now() - i * 60000,
-        time: timeStr,
-        cbot,
-        meal,
-        oil,
-        premium,
-        fx,
-        ...calcs
-      });
+      // Table data (current origin) - only keep last 30
+      if (i >= totalMinutes - 30) {
+        const cbot = 1180 + Math.sin(i * 0.2) * 5 + (Math.random() - 0.5) * 10;
+        const meal = 3350 + Math.cos(i * 0.2) * 20 + (Math.random() - 0.5) * 30;
+        const oil = 7650 + Math.sin(i * 0.1) * 50 + (Math.random() - 0.5) * 100;
+        const premium = params.premium[selectedOrigin];
+        const fx = params.fxRate;
+        
+        const calcs = calculateCrushMargin(cbot, meal, oil, premium, fx, params);
+        data.unshift({
+          id: Date.now() - (totalMinutes - 1 - i) * 60000,
+          time: timeStr,
+          cbot,
+          meal,
+          oil,
+          premium,
+          fx,
+          ...calcs
+        });
+      }
 
       // Chart data (all origins)
-      const tickPoint: any = { time: timeStr };
+      const tickPoint: any = { time: chartTimeStr };
       ORIGINS.forEach(origin => {
-        const oCbot = 1180 + Math.random() * 20;
-        const oMeal = 3300 + Math.random() * 50;
-        const oOil = 7700 + Math.random() * 100;
-        const oPremium = origin === '巴西' ? 145 : origin === '阿根廷' ? 160 : origin === '美湾' ? 210 : 190;
+        const oCbot = 1180 + Math.sin(i * 0.05) * 10 + Math.random() * 20;
+        const oMeal = 3300 + Math.cos(i * 0.05) * 20 + Math.random() * 50;
+        const oOil = 7700 + Math.sin(i * 0.02) * 40 + Math.random() * 100;
+        const oPremium = params.premium[origin];
         const oCalcs = calculateCrushMargin(oCbot, oMeal, oOil, oPremium, params.fxRate, params);
         tickPoint[origin] = oCalcs.crushMargin;
       });
@@ -172,6 +182,7 @@ export default function RealtimeDashboard() {
     const interval = setInterval(() => {
       const now = new Date();
       const timeStr = now.toTimeString().split(':').slice(0, 2).join(':');
+      const chartTimeStr = `${(now.getMonth() + 1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')} ${timeStr}`;
 
       // 1. Calculate next market prices
       const nextMarketPrices = { ...marketPricesRef.current };
@@ -197,7 +208,7 @@ export default function RealtimeDashboard() {
       setTimeout(() => setFlashing({}), 1000);
 
       setTableData(prev => {
-        const prices = nextMarketPrices[selectedOrigin] || { cbot: 1180, meal: 3300, oil: 7800, premium: selectedOrigin === '巴西' ? 145 : selectedOrigin === '阿根廷' ? 160 : selectedOrigin === '美湾' ? 210 : 190, fx: params.fxRate };
+        const prices = nextMarketPrices[selectedOrigin] || { cbot: 1180, meal: 3300, oil: 7800, premium: params.premium[selectedOrigin], fx: params.fxRate };
         const calcs = calculateCrushMargin(prices.cbot, prices.meal, prices.oil, prices.premium, prices.fx, params);
         
         if (prev.length > 0 && prev[0].time === timeStr) {
@@ -216,14 +227,14 @@ export default function RealtimeDashboard() {
       });
 
       setTickChartData(prev => {
-        const tickPoint: any = { time: timeStr };
+        const tickPoint: any = { time: chartTimeStr };
         ORIGINS.forEach(origin => {
-          const prices = nextMarketPrices[origin] || { cbot: 1180, meal: 3300, oil: 7800, premium: origin === '巴西' ? 145 : origin === '阿根廷' ? 160 : origin === '美湾' ? 210 : 190, fx: params.fxRate };
+          const prices = nextMarketPrices[origin] || { cbot: 1180, meal: 3300, oil: 7800, premium: params.premium[origin], fx: params.fxRate };
           const calcs = calculateCrushMargin(prices.cbot, prices.meal, prices.oil, prices.premium, prices.fx, params);
           tickPoint[origin] = calcs.crushMargin;
         });
 
-        if (prev.length > 0 && prev[prev.length - 1].time === timeStr) {
+        if (prev.length > 0 && prev[prev.length - 1].time === chartTimeStr) {
           const newData = [...prev];
           newData[newData.length - 1] = tickPoint;
           return newData;
@@ -456,16 +467,23 @@ export default function RealtimeDashboard() {
             <h3 className="font-bold">实时跨产区榨利对比 (逐分钟)</h3>
           </div>
           <div className="flex items-center gap-4">
-            {ORIGINS.map((origin, idx) => (
-              <div key={origin} className="flex items-center gap-2">
-                <div className={cn("w-3 h-3 rounded-full", 
-                  idx === 0 ? "bg-blue-500" : 
-                  idx === 1 ? "bg-emerald-500" : 
-                  idx === 2 ? "bg-amber-500" : "bg-rose-500"
-                )} />
-                <span className="text-xs font-bold text-slate-500">{origin}</span>
-              </div>
-            ))}
+            {ORIGINS.map((origin, idx) => {
+              const isHidden = hiddenSeries[origin];
+              return (
+                <div 
+                  key={origin} 
+                  className={cn("flex items-center gap-2 cursor-pointer transition-opacity select-none", isHidden ? "opacity-30" : "opacity-100 hover:opacity-80")}
+                  onClick={() => handleLegendClick(origin)}
+                >
+                  <div className={cn("w-3 h-3 rounded-full", 
+                    idx === 0 ? "bg-blue-500" : 
+                    idx === 1 ? "bg-emerald-500" : 
+                    idx === 2 ? "bg-amber-500" : "bg-rose-500"
+                  )} />
+                  <span className="text-xs font-bold text-slate-500">{origin}</span>
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -489,6 +507,7 @@ export default function RealtimeDashboard() {
               />
               <Tooltip 
                 contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
+                formatter={(value: number) => value.toFixed(2)}
               />
               {ORIGINS.map((origin, idx) => (
                 <Line 
@@ -504,8 +523,16 @@ export default function RealtimeDashboard() {
                   strokeWidth={3}
                   dot={false}
                   isAnimationActive={false}
+                  hide={hiddenSeries[origin]}
                 />
               ))}
+              <Brush 
+                dataKey="time" 
+                height={30} 
+                stroke="#94a3b8" 
+                fill="#f8fafc"
+                tickFormatter={() => ''}
+              />
             </ComposedChart>
           </ResponsiveContainer>
         </div>

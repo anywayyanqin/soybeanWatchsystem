@@ -10,6 +10,12 @@ export const DEFAULT_PARAMS: CrushParams = {
   vat: 0.09,
   portFee: 40,
   fxRate: 7.25,
+  premium: {
+    '巴西': 145,
+    '阿根廷': 160,
+    '美湾': 210,
+    '美西': 190
+  }
 };
 
 export const CBOT_CONTRACTS = ['S2601', 'S2603', 'S2605', 'S2607', 'S2608', 'S2609', 'S2611'];

@@ -18,11 +18,7 @@ export function generateMockData(
   let baseFx = params.fxRate;                // Use configured rate as base
   
   // Premium varies by origin and month
-  let basePremium = 100;
-  if (origin === '巴西') basePremium = 120 + (month % 6) * 10;
-  else if (origin === '阿根廷') basePremium = 150 + (month % 4) * 15;
-  else if (origin === '美湾') basePremium = 210 + (month % 3) * 20;
-  else if (origin === '美西') basePremium = 190 + (month % 3) * 20;
+  let basePremium = params.premium[origin];
 
   for (let i = 0; i < days; i++) {
     const date = format(subDays(today, i), 'yyyy-MM-dd');
@@ -55,4 +51,32 @@ export function generateMockData(
   }
 
   return data;
+}
+
+export function generateSeasonalData(origin: Origin, params: CrushParams) {
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({ length: 5 }, (_, i) => currentYear - 4 + i);
+  const data: any[] = [];
+  const monthLabels = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+
+  monthLabels.forEach((monthStr, index) => {
+    const point: any = { month: monthStr };
+    const monthNum = index + 1;
+    
+    years.forEach((year) => {
+      // Simulate seasonal curve: lower margins typically in Q2 due to South American harvest, higher in Q4
+      const seasonality = Math.sin((monthNum - 3) * Math.PI / 6) * 150; 
+      // Different base market level for different years
+      const yearOffset = (year - currentYear) * 80 + (Math.random() - 0.5) * 50; 
+      // Add origin-specific offset
+      const originOffset = origin === '巴西' ? -50 : origin === '美湾' ? 50 : 0;
+      
+      const margin = -100 + seasonality + yearOffset + originOffset + (Math.random() - 0.5) * 80;
+      point[year.toString()] = margin;
+    });
+    
+    data.push(point);
+  });
+
+  return { data, years: years.map(String) };
 }

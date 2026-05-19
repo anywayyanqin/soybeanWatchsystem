@@ -176,6 +176,24 @@ export default function ConfigPanel() {
             />
           </div>
         </div>
+
+        <div className="mt-8 pt-6 border-t border-slate-100">
+          <h4 className="text-sm font-bold text-slate-700 mb-4">各产区基准升贴水 (美分/蒲式耳)</h4>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            {(['巴西', '阿根廷', '美湾', '美西'] as const).map(origin => (
+              <div key={origin} className="space-y-2">
+                <label className="text-sm font-medium text-slate-600">{origin}</label>
+                <input
+                  type="number"
+                  step="1"
+                  value={params.premium[origin]}
+                  onChange={(e) => setParams({ premium: { ...params.premium, [origin]: parseFloat(e.target.value) || 0 } })}
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
       </motion.section>
 
       {/* Contract Mapping Section */}

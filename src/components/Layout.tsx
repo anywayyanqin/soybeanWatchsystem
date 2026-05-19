@@ -132,10 +132,15 @@ export default function Layout({ children, activeTab, onTabChange }: LayoutProps
         </aside>
 
         {/* Content */}
-        <main className="flex-1 overflow-auto bg-slate-50">
-          <div className="p-8 max-w-[1600px] mx-auto">
+        <main className="flex-1 overflow-auto bg-slate-50 flex flex-col">
+          <div className="p-8 max-w-[1600px] mx-auto flex-1 w-full">
             {children}
           </div>
+          
+          {/* Disclaimer Footer */}
+          <footer className="py-6 px-8 text-center text-xs text-slate-400 border-t border-slate-200 bg-slate-50 shrink-0">
+            <p>免责声明：本系统提供的所有行情数据、榨利计算结果及图表分析仅供内部参考，不构成任何实质性的投资、交易或现货买卖建议。受限于外部数据源，系统行情可能存在延迟或误差。实际交易请以交易所官方发布数据为准，用户基于本系统数据作出的任何决策风险及产生的盈亏由用户自行承担。</p>
+          </footer>
         </main>
       </div>
 

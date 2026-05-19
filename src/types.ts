@@ -15,6 +15,7 @@ export interface CrushParams {
   vat: number; // 增值税
   portFee: number; // 港杂费
   fxRate: number; // 汇率 (USD/CNY)
+  premium: Record<Origin, number>; // 各产区升贴水 (美分/蒲式耳)
 }
 
 export interface DailyRecord {
